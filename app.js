@@ -86,13 +86,22 @@ document.addEventListener('DOMContentLoaded', () => {
         // Show loading states
         setLoading(true);
 
-        const apiUrl = `https://www.fhtrust.com.tw/api/fundNav?fundID=${id}&sDate=${encodeURIComponent(sDate)}&eDate=${encodeURIComponent(eDate)}`;
+        // Determine whether to fetch from local Vercel proxy or direct Fuhwa API
+        // If hosted on a production website (like vercel.app), query Vercel Serverless proxy to bypass CORS
+        let apiUrl = '';
+        const isLocalhost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+        const isFileProtocol = window.location.protocol === 'file:';
+        
+        if (isLocalhost || isFileProtocol) {
+            // Direct API query (Fuhwa API supports CORS from localhost; file:// will fail CORS and trigger mock data)
+            apiUrl = `https://www.fhtrust.com.tw/api/fundNav?fundID=${id}&sDate=${encodeURIComponent(sDate)}&eDate=${encodeURIComponent(eDate)}`;
+        } else {
+            // Vercel Serverless Function Proxy
+            apiUrl = `/api/fundNav?fundID=${id}&sDate=${encodeURIComponent(sDate)}&eDate=${encodeURIComponent(eDate)}`;
+        }
 
         try {
-            const response = await fetch(apiUrl, {
-                method: 'GET',
-                mode: 'cors'
-            });
+            const response = await fetch(apiUrl);
 
             if (!response.ok) {
                 throw new Error(`HTTP error! Status: ${response.status}`);
