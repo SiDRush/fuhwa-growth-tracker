@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>復華投信 - 基金淨值走勢智慧查詢</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Noto+Sans+TC:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Background decorative glows -->
+        <div class="glow-bg glow-1"></div>
+        <div class="glow-bg glow-2"></div>
+
+        <!-- Header -->
+        <header class="main-header">
+            <div class="logo-area">
+                <div class="logo-icon">
+                    <svg viewBox="0 0 24 24" width="28" height="28" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="18" y1="20" x2="18" y2="10"></line>
+                        <line x1="12" y1="20" x2="12" y2="4"></line>
+                        <line x1="6" y1="20" x2="6" y2="14"></line>
+                    </svg>
+                </div>
+                <div class="logo-text">
+                    <h1>復華投信淨值追蹤</h1>
+                    <span class="subtitle">FUND NAV REALTIME TRACKER</span>
+                </div>
+            </div>
+            <div class="header-actions">
+                <div class="status-badge" id="apiStatusBadge">
+                    <span class="status-dot online"></span>
+                    <span class="status-text">API 連線正常</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Dashboard Layout -->
+        <main class="dashboard-grid">
+            
+            <!-- Left Side: Controls and Query Panel -->
+            <section class="dashboard-left">
+                <!-- Query Parameters Form -->
+                <div class="card control-card">
+                    <div class="card-glow"></div>
+                    <div class="card-header">
+                        <div class="header-title-row">
+                            <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="11" cy="11" r="8"></circle>
+                                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                            </svg>
+                            <h3>設定查詢區間與代號</h3>
+                        </div>
+                        <p>輸入復華基金/ETF 代號及日期區間，直接串接官方 API 獲取資料</p>
+                    </div>
+
+                    <form id="queryForm" class="query-form">
+                        <div class="form-group">
+                            <label for="fundID">基金 / ETF 代號 (fundID)</label>
+                            <div class="select-wrapper">
+                                <select id="fundID" class="form-control">
+                                    <option value="ETF23" selected>ETF23 (復華台灣50主動式ETF)</option>
+                                    <option value="ETF22">ETF22 (復華日經225主動式ETF)</option>
+                                    <option value="ETF21">ETF21 (復華日本半導體主動式ETF)</option>
+                                    <option value="custom">自訂代號...</option>
+                                </select>
+                            </div>
+                            <input type="text" id="customFundID" class="form-control hidden-input" placeholder="請輸入自訂代號，例如: 00929">
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="startDate">開始日期 (sDate)</label>
+                                <input type="date" id="startDate" class="form-control" value="2026-06-05" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="endDate">結束日期 (eDate)</label>
+                                <input type="date" id="endDate" class="form-control" value="2026-06-12" required>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary btn-block" id="btnQuery">
+                            <span class="btn-text">執行 API 查詢</span>
+                            <div class="spinner hidden"></div>
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Fund Profile Info Card -->
+                <div class="card info-card">
+                    <div class="card-header">
+                        <h3>基金基本資訊</h3>
+                    </div>
+                    <div class="info-list">
+                        <div class="info-item">
+                            <span class="info-label">基金中文名稱</span>
+                            <span class="info-value highlight-text" id="infoFundName">復華台灣50主動式ETF</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">基金代號</span>
+                            <span class="info-value" id="infoFundID">ETF23</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">查詢資料筆數</span>
+                            <span class="info-value" id="infoDataCount">0 筆</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">區間最高淨值</span>
+                            <span class="info-value positive" id="infoMaxNAV">--</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">區間最低淨值</span>
+                            <span class="info-value negative" id="infoMinNAV">--</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Right Side: Trend Chart & Table -->
+            <section class="dashboard-right">
+                <!-- Trend Chart Card -->
+                <div class="card chart-card">
+                    <div class="chart-header">
+                        <div class="chart-title-area">
+                            <h3>區間淨值走勢圖</h3>
+                            <p id="chartSubTitle">顯示 ETF23 在 2026/06/05 ~ 2026/06/12 的變化趨勢</p>
+                        </div>
+                    </div>
+                    <div class="chart-wrapper">
+                        <canvas id="trendChart"></canvas>
+                        <div id="chartLoader" class="loader-overlay hidden">
+                            <div class="spinner-large"></div>
+                            <p>正在從復華投信 API 載入數據...</p>
+                        </div>
+                        <div id="chartError" class="error-overlay hidden">
+                            <svg viewBox="0 0 24 24" width="48" height="48" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="12" cy="12" r="10"></circle>
+                                <line x1="12" y1="8" x2="12" y2="12"></line>
+                                <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                            </svg>
+                            <p id="chartErrorMsg">無法讀取資料，請確認代號或連線是否正常</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- NAV Table Details -->
+                <div class="card table-card">
+                    <div class="card-header">
+                        <h3>區間淨值明細數據</h3>
+                        <p>API 回傳之原始淨值與單日變動率明細</p>
+                    </div>
+                    <div class="table-container">
+                        <table class="nav-table" id="navTable">
+                            <thead>
+                                <tr>
+                                    <th>交易日期</th>
+                                    <th>基金淨值 (TWD)</th>
+                                    <th>單日漲跌 (元)</th>
+                                    <th>單日漲跌幅 (%)</th>
+                                    <th>累計漲跌幅 (%)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="navTableBody">
+                                <tr class="empty-row">
+                                    <td colspan="5">尚未載入資料，請點擊左側「執行 API 查詢」</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+        </main>
+        
+        <!-- Footer -->
+        <footer class="app-footer">
+            <p>© 2026 復華投信基金淨值走勢智慧追蹤系統. Crafted for financial analysis.</p>
+            <p class="disclaimer">
+                資料來源：復華投信公開 API 串接 (`fhtrust.com.tw`)。
+                本網站所提供之基金淨值數據僅供參考，實際交易價格與規則請以復華投信官方公告為準。
+            </p>
+        </footer>
+    </div>
+
+    <!-- Notification Toast -->
+    <div id="toast" class="toast">
+        <span id="toastMessage"></span>
+    </div>
+
+    <!-- App Logic -->
+    <script src="app.js"></script>
+</body>
+</html>
